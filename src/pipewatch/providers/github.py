@@ -7,6 +7,7 @@ Docs: https://docs.github.com/en/rest/actions/workflow-runs
 from __future__ import annotations
 
 import os
+import re
 from datetime import UTC, datetime
 
 import httpx
@@ -18,6 +19,11 @@ from pipewatch.storage.models import PipelineRun, RunStatus, Stage
 logger = structlog.get_logger()
 
 GITHUB_API_BASE = "https://api.github.com"
+
+# Validation patterns to prevent URL path injection
+_REPO_PATTERN = re.compile(r"^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$")
+_RUN_ID_PATTERN = re.compile(r"^[0-9]+$")
+_SHA_PATTERN = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 
 def _parse_status(status: str, conclusion: str | None) -> RunStatus:
@@ -54,7 +60,13 @@ class GitHubProvider(PipelineProvider):
         Args:
             repo: Repository in 'owner/repo' format.
             token: GitHub personal access token. Falls back to GITHUB_TOKEN env var.
+
+        Raises:
+            ValueError: If repo format is invalid.
         """
+        if not _REPO_PATTERN.match(repo):
+            msg = f"Invalid repo format: {repo!r}. Expected 'owner/repo'."
+            raise ValueError(msg)
         self.repo = repo
         self._token = token or os.environ.get("GITHUB_TOKEN", "")
         self._client = httpx.AsyncClient(
@@ -117,6 +129,9 @@ class GitHubProvider(PipelineProvider):
 
     async def fetch_run_detail(self, run_id: str) -> PipelineRun:
         """Fetch a single run with full job/stage details."""
+        if not _RUN_ID_PATTERN.match(run_id):
+            msg = f"Invalid run ID: {run_id!r}. Expected numeric."
+            raise ValueError(msg)
         # Fetch the run itself
         run_resp = await self._client.get(f"/repos/{self.repo}/actions/runs/{run_id}")
         run_resp.raise_for_status()
@@ -165,6 +180,9 @@ class GitHubProvider(PipelineProvider):
 
     async def fetch_commit_diff(self, sha: str) -> dict[str, list[str]]:
         """Fetch files changed in a commit."""
+        if not _SHA_PATTERN.match(sha):
+            msg = f"Invalid commit SHA: {sha!r}. Expected hex string."
+            raise ValueError(msg)
         response = await self._client.get(f"/repos/{self.repo}/commits/{sha}")
         response.raise_for_status()
         data = response.json()

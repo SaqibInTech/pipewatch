@@ -7,7 +7,9 @@ Zero infrastructure — ships with Python.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import stat
 from datetime import datetime
 from pathlib import Path
 
@@ -79,9 +81,15 @@ class PipewatchDB:
 
     def __init__(self, db_path: Path = DEFAULT_DB_PATH) -> None:
         db_path.parent.mkdir(parents=True, exist_ok=True)
+        # Restrict directory to owner-only on Unix systems
+        if os.name != "nt":
+            db_path.parent.chmod(stat.S_IRWXU)
         self._conn = sqlite3.connect(str(db_path))
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
+        # Restrict DB file to owner-only on Unix systems
+        if db_path.exists() and os.name != "nt":
+            db_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
 
     def _init_schema(self) -> None:
         self._conn.executescript(SCHEMA_SQL)

@@ -17,6 +17,27 @@ console = Console()
 PIPEWATCH_DIR = Path.home() / ".pipewatch"
 
 
+def _handle_provider_error(
+    exc: Exception, repo: str, print_error: object  # callable
+) -> None:
+    """Handle provider errors with sanitized messages (no raw exception leakage)."""
+    error_msg = str(exc)
+    if "401" in error_msg or "403" in error_msg:
+        print_error("Authentication failed. Set GITHUB_TOKEN env var or use PIPEWATCH_TOKEN.")  # type: ignore[operator]
+    elif "404" in error_msg:
+        print_error(f"Repository not found: {repo}")  # type: ignore[operator]
+    elif "rate limit" in error_msg.lower():
+        print_error("GitHub API rate limit exceeded. Try again later.")  # type: ignore[operator]
+    elif isinstance(exc, ValueError):
+        print_error(str(exc))  # type: ignore[operator]
+    else:
+        # Don't leak full exception details — they may contain URLs, tokens, or internal paths
+        print_error(f"Operation failed ({type(exc).__name__}). Use --verbose for details.")  # type: ignore[operator]
+        import structlog
+
+        structlog.get_logger().error("operation_failed", error=str(exc))
+
+
 @click.group()
 @click.version_option(version="0.1.0", prog_name="pipewatch")
 @click.option("--verbose", "-v", is_flag=True, help="Enable verbose output.")
@@ -57,8 +78,17 @@ def main(
 @click.option("--repo", help="Repository identifier (e.g., owner/repo for GitHub).")
 @click.option("--project-id", help="Project ID (for GitLab).")
 @click.option("--url", help="Server URL (for Jenkins).")
-@click.option("--token", help="API token (or set via env var).", envvar="PIPEWATCH_TOKEN")
-@click.option("--runs", default=50, help="Number of historical runs to analyze for baseline.")
+@click.option(
+    "--token",
+    help="API token. Prefer PIPEWATCH_TOKEN env var to avoid exposing tokens in process list.",
+    envvar="PIPEWATCH_TOKEN",
+)
+@click.option(
+    "--runs",
+    default=50,
+    type=click.IntRange(1, 500),
+    help="Number of historical runs to analyze (1-500).",
+)
 @click.pass_context
 def init(
     ctx: click.Context,
@@ -168,15 +198,7 @@ async def _init_async(
         print_info("Run `pipewatch watch` to start monitoring for drift.")
 
     except Exception as e:
-        error_msg = str(e)
-        if "401" in error_msg or "403" in error_msg:
-            print_error("Authentication failed. Set GITHUB_TOKEN env var or pass --token.")
-        elif "404" in error_msg:
-            print_error(f"Repository not found: {config.repo}")
-        elif "rate limit" in error_msg.lower():
-            print_error("GitHub API rate limit exceeded. Try again later.")
-        else:
-            print_error(f"Failed to initialize: {e}")
+        _handle_provider_error(e, config.repo, print_error)
         raise SystemExit(1) from None
     finally:
         await provider.close()
@@ -552,11 +574,7 @@ async def _diagnose_async(config: PipewatchConfig, run_id: str, verbose: bool) -
                 pass
 
     except Exception as e:
-        error_msg = str(e)
-        if "404" in error_msg:
-            print_error(f"Run {run_id} not found.")
-        else:
-            print_error(f"Failed to diagnose: {e}")
+        _handle_provider_error(e, config.repo, print_error)
         raise SystemExit(1) from None
     finally:
         db.close()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -95,6 +97,9 @@ def load_config(path: Path) -> PipewatchConfig:
 def save_config(config: PipewatchConfig, path: Path) -> None:
     """Save configuration to a YAML file."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Restrict directory to owner-only on Unix systems
+    if os.name != "nt":
+        path.parent.chmod(stat.S_IRWXU)
 
     data: dict[str, Any] = {
         "provider": config.provider,
@@ -139,14 +144,27 @@ def save_config(config: PipewatchConfig, path: Path) -> None:
     with open(path, "w") as f:
         yaml.dump(data, f, default_flow_style=False, sort_keys=False)
 
+    # Restrict config file to owner-only on Unix systems
+    if os.name != "nt":
+        path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+
 
 def _parse_duration(s: str) -> int:
-    """Parse duration string like '3m', '90s', '1h' into seconds."""
+    """Parse duration string like '3m', '90s', '1h' into seconds.
+
+    Raises:
+        ValueError: If duration is negative or invalid.
+    """
     s = s.strip().lower()
     if s.endswith("h"):
-        return int(s[:-1]) * 3600
-    if s.endswith("m"):
-        return int(s[:-1]) * 60
-    if s.endswith("s"):
-        return int(s[:-1])
-    return int(s)
+        result = int(s[:-1]) * 3600
+    elif s.endswith("m"):
+        result = int(s[:-1]) * 60
+    elif s.endswith("s"):
+        result = int(s[:-1])
+    else:
+        result = int(s)
+    if result < 0:
+        msg = f"Duration must be non-negative, got: {s!r}"
+        raise ValueError(msg)
+    return result
