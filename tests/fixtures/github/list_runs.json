@@ -1,0 +1,47 @@
+{
+  "total_count": 3,
+  "workflow_runs": [
+    {
+      "id": 12345001,
+      "workflow_id": 9876,
+      "name": "CI",
+      "head_branch": "main",
+      "head_sha": "abc123def456",
+      "display_title": "feat: add user authentication",
+      "status": "completed",
+      "conclusion": "success",
+      "event": "push",
+      "run_started_at": "2025-06-15T10:00:00Z",
+      "created_at": "2025-06-15T09:59:50Z",
+      "updated_at": "2025-06-15T10:04:32Z"
+    },
+    {
+      "id": 12345002,
+      "workflow_id": 9876,
+      "name": "CI",
+      "head_branch": "main",
+      "head_sha": "def456ghi789",
+      "display_title": "fix: resolve login timeout",
+      "status": "completed",
+      "conclusion": "failure",
+      "event": "push",
+      "run_started_at": "2025-06-15T11:00:00Z",
+      "created_at": "2025-06-15T10:59:50Z",
+      "updated_at": "2025-06-15T11:06:18Z"
+    },
+    {
+      "id": 12345003,
+      "workflow_id": 9876,
+      "name": "CI",
+      "head_branch": "feature/api-v2",
+      "head_sha": "ghi789jkl012",
+      "display_title": "wip: new API endpoints",
+      "status": "completed",
+      "conclusion": "success",
+      "event": "pull_request",
+      "run_started_at": "2025-06-15T12:00:00Z",
+      "created_at": "2025-06-15T11:59:50Z",
+      "updated_at": "2025-06-15T12:03:45Z"
+    }
+  ]
+}

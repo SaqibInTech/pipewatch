@@ -1,0 +1,29 @@
+{
+  "total_count": 3,
+  "jobs": [
+    {
+      "id": 98001,
+      "name": "build",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2025-06-15T10:00:10Z",
+      "completed_at": "2025-06-15T10:01:22Z"
+    },
+    {
+      "id": 98002,
+      "name": "test",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2025-06-15T10:01:25Z",
+      "completed_at": "2025-06-15T10:03:36Z"
+    },
+    {
+      "id": 98003,
+      "name": "deploy",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2025-06-15T10:03:40Z",
+      "completed_at": "2025-06-15T10:04:30Z"
+    }
+  ]
+}
